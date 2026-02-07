@@ -1,16 +1,18 @@
 """
-Telegram бот-повторяшка
+Telegram бот-повторяшка (оптимизированная версия)
 """
 import os
-from aiogram import Bot, Dispatcher, types
+from aiogram import Bot, Dispatcher
 from aiogram.filters import Command
 from aiogram.types import Message
 import asyncio
 import logging
-from aiohttp import web
 
-# Настройка логирования
-logging.basicConfig(level=logging.INFO)
+# Минимальное логирование для экономии ресурсов
+logging.basicConfig(
+    level=logging.WARNING,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
 logger = logging.getLogger(__name__)
 
 # Получаем токен из переменной окружения
@@ -44,37 +46,27 @@ async def cmd_help(message: Message):
 @dp.message()
 async def echo_message(message: Message):
     """Повторяет все сообщения пользователя"""
-    await message.answer(message.text)
-
-# Health check для Bothost
-async def health_check(request):
-    """Эндпоинт для проверки работы бота"""
-    return web.Response(text="OK", status=200)
-
-async def start_web_server():
-    """Запуск веб-сервера для health check"""
-    app = web.Application()
-    app.router.add_get('/health', health_check)
-    app.router.add_get('/', health_check)
-    
-    runner = web.AppRunner(app)
-    await runner.setup()
-    
-    port = int(os.getenv('PORT', 8080))
-    site = web.TCPSite(runner, '0.0.0.0', port)
-    await site.start()
-    logger.info(f"Health check сервер запущен на порту {port}")
+    try:
+        await message.answer(message.text)
+    except Exception as e:
+        logger.error(f"Ошибка при отправке сообщения: {e}")
 
 async def main():
     """Запуск бота"""
-    logger.info("Запуск бота...")
+    logger.warning("Бот запускается...")
     
-    # Запускаем health check сервер
-    await start_web_server()
-    
-    # Запускаем polling
-    logger.info("Бот готов к работе!")
-    await dp.start_polling(bot, skip_updates=True)
+    try:
+        # Запускаем polling с оптимизацией
+        await dp.start_polling(
+            bot,
+            skip_updates=True,
+            allowed_updates=["message"],  # Только сообщения
+            timeout=30,
+            relax=0.1  # Задержка между запросами
+        )
+    except Exception as e:
+        logger.error(f"Ошибка при запуске бота: {e}")
+        raise
 
 if __name__ == "__main__":
     asyncio.run(main())
