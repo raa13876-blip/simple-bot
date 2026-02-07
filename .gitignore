@@ -11,6 +11,9 @@ build/
 dist/
 *.egg-info/
 
+# Секретные данные
+.env
+
 # IDE
 .vscode/
 .idea/
