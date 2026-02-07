@@ -7,9 +7,11 @@ from aiogram.filters import Command
 from aiogram.types import Message
 import asyncio
 import logging
+from aiohttp import web
 
 # Настройка логирования
 logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 # Получаем токен из переменной окружения
 BOT_TOKEN = os.getenv('BOT_TOKEN')
@@ -44,10 +46,35 @@ async def echo_message(message: Message):
     """Повторяет все сообщения пользователя"""
     await message.answer(message.text)
 
+# Health check для Bothost
+async def health_check(request):
+    """Эндпоинт для проверки работы бота"""
+    return web.Response(text="OK", status=200)
+
+async def start_web_server():
+    """Запуск веб-сервера для health check"""
+    app = web.Application()
+    app.router.add_get('/health', health_check)
+    app.router.add_get('/', health_check)
+    
+    runner = web.AppRunner(app)
+    await runner.setup()
+    
+    port = int(os.getenv('PORT', 8080))
+    site = web.TCPSite(runner, '0.0.0.0', port)
+    await site.start()
+    logger.info(f"Health check сервер запущен на порту {port}")
+
 async def main():
     """Запуск бота"""
-    print("Бот запущен!")
-    await dp.start_polling(bot)
+    logger.info("Запуск бота...")
+    
+    # Запускаем health check сервер
+    await start_web_server()
+    
+    # Запускаем polling
+    logger.info("Бот готов к работе!")
+    await dp.start_polling(bot, skip_updates=True)
 
 if __name__ == "__main__":
     asyncio.run(main())
